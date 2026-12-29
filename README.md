@@ -4,7 +4,41 @@
 
 OpenNag is an open-source, privacy-first AI agent for self-control. You tell it what habit you want to break and what it's allowed to do about it. OpenNag decides when to step in, even when you'd rather it didn't.
 
-> **Project status:** Early design. The examples below describe the experience we're building. There's no installable release yet.
+> **Project status:** Native macOS MVP and iOS 27 prototype, built from source. A [wired iPhone test](acceptance.md#ios-device) confirmed background sampling, GPT inference through a Mac and a local notification. **Gentle** mode can ask a question or offer a dismissible reminder. The refusal and blocking in the story below illustrate a future policy.
+
+## The first version
+
+Set a commitment in your own words, including any exceptions. For example, “When I'm studying, let me watch tutorials but remind me if I drift into entertainment.” Choose a display and start supervision. OpenNag observes the **entire display**, so it can follow the task across apps.
+
+At regular intervals, the agent reviews a few recent screenshots and decides whether to stay quiet, ask for context, or remind you. You can reply, dismiss it, or stop supervision at any time. Your commitment carries over to the next session; screenshots and conversation history don't.
+
+## Run locally
+
+Use macOS 26 or later with Swift 6.3 and the macOS SDK (Xcode Command Line Tools are enough). No third-party packages are required.
+
+```sh
+make check
+make run
+```
+
+`make check` builds and verifies an ad-hoc signed `.build/OpenNag.app` and runs offline checks with synthetic inputs. `make run` opens the app. **Preview reminder** works without screen access or an API key. After picking a display, **Test locally · 60s** checks capture and estimated process power without saving or uploading images. This local test needs no API key.
+
+1. Enter a commitment and optional exceptions. Click **Choose display** and grant macOS Screen Recording access so OpenNag can exclude its own windows. Reopen if prompted, then select **one entire display** with the system picker.
+2. Enter an OpenAI API key. Saving or starting stores the key in Keychain and the commitment and observation preference in local settings. Use **Forget key** to remove the credential.
+3. Review the sharing terms and opt in for this session. **Observe only** runs the same paid reviews without showing reminders. It still sends screenshots.
+4. Click **Start watching**. The menu bar bell shows status and controls. Pause or stop to end capture, clear session history, and cancel pending reviews. To resume, choose the display and confirm sharing again.
+
+The MVP uses OpenAI `gpt-4.1-mini` at `api.openai.com`. Each 10-second review can send up to four full-display screenshots, relative timestamps, the commitment, exceptions, and recent interactions. **API charges apply** (up to 360 reviews per hour). OpenNag sets `store: false`; provider-side [retention rules](https://platform.openai.com/docs/guides/your-data) still apply. It never changes providers automatically.
+
+See the [MVP architecture](development.md), [acceptance procedure](acceptance.md), and [evaluation plan](research.md).
+
+## iOS 27 · Xcode
+
+Open `OpenNag.xcodeproj` in Xcode 27, select **OpenNag**, choose a destination and press **⌘R**.
+
+- **Physical iPhone:** select your Team in Signing & Capabilities. Choose **Live → Test locally · 60s**, share the entire display in the system picker, then switch apps. Return to see the total and background frame counts and longest interval. No API key or uploads are needed. See [device checks](acceptance.md#ios-device).
+- **Live cloud reviews:** edit the commitment, provide an OpenAI API key, opt in for this session and tap **Start live review**. After sharing the entire display, switch apps. The same paid 10-second reviews described above run only in the background. **Observe only** still uploads screenshots. Otherwise allow notifications and open OpenNag to read, reply or dismiss. Pause or stop to end sharing.
+- **Simulator or device:** **Play sample** replays a scripted example offline. **My screenshots** reviews 2–4 ordered images with an API key and consent. Backgrounding clears the replay. The iOS 27.3 simulator lacks ScreenCaptureKit, so **Live** is absent. See [simulator checks](acceptance.md#ios-simulator) for **⌘U** and the synthetic GPT subscription pilot.
 
 ## “Just five more minutes.”
 
@@ -50,10 +84,10 @@ You should be able to choose where inference runs: **on your device**, **on infr
 
 Whichever you choose, the same principles apply:
 
-- Observe only what's needed for the commitment. A reminder about X shouldn't require access to your entire desktop.
+- Show the capture scope before starting. Full-display capture includes unrelated windows, private messages, and notifications on that display, even for a commitment about one site.
 - Keep permissions and control of your device local. A remote model can propose an action; it can't execute one on its own.
 - Show what data would leave your device, where it would go, and what privacy guarantees the provider offers. Sending screenshots or sensitive context requires separate consent.
-- Never silently switch to a cloud service if a local model is unavailable.
+- Cloud inference is an option from the first prototype. Sending screenshots requires explicit permission. Never silently switch providers.
 
 ## What would you trust OpenNag to do?
 
