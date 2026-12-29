@@ -1,114 +1,84 @@
 # OpenNag MVP architecture
 
-**Decision:** Build a macOS app with a Safari Web Extension. Start with one commitment on `https://x.com`: *let me use X for work, but stop me when I drift into the feed.*
+**Decision: use ScreenCaptureKit as the only source of behavioral evidence.** Build a native macOS 27 app first. Run a smaller iOS 27 feasibility study alongside it. The [README](README.md) describes the product we want; this is the plan for testing it, not a list of shipped features.
 
-The [README](README.md) describes the product. This document defines the first build, not features already shipping. The test is whether someone can reply to customers uninterrupted, get a timely “no” when they start scrolling, and regain access without asking a model for permission.
+Start with one commitment: *“Let me use X for customer support and research. Stop me when I drift into the feed.”* Can OpenNag recognize the transition, leave legitimate work alone, and interrupt continued scrolling without losing a draft?
 
-## What ships
+## Scope
 
-- One active commitment, written in the user's words, with work exceptions and an explicit grant for reminders and an optional temporary block.
-- One supported surface: X in regular browsing in one Safari profile. No native X app, other browsers, iOS, desktop recording, or system-wide filtering.
-- One real intervention: a reversible interaction shield over X, including already open tabs. No closing tabs, discarding drafts, or claiming a network-level block.
-- One inference connection at a time. No OpenNag backend, account, model catalog, or activity dashboard.
+- **Input:** pixels from a user-selected window on macOS, capture timestamps, and the user's own commitment and corrections. No Accessibility API, browser extension, DOM, URL lookup, input monitoring, or microphone.
+- **Judgment:** compare one screenshot, ordered screenshots, and a continuous visual stream. [Research plan](research.md) defines the comparison. Model, sampling rate, and when to wake the agent remain open.
+- **Action:** a native reminder and an optional, reversible interruption over the selected window. A window overlay does **not** block a domain across tabs or browsers. The 15-minute site block in the README is a product goal, not a capability we can infer from pixels.
 
-Safari gives us a signal a desktop app alone would struggle to see: the same tab can change from a reply editor to an endless feed without a window switch. The price is a small amount of JavaScript and a site integration that can break when X changes its UI.
+## One native app
 
-## Components
-
-Use one Xcode project with a SwiftUI host app and a Safari Web Extension target. Share Swift source files between targets. Split out packages only when a second implementation needs them.
+Start with SwiftUI for the menu bar and settings, AppKit for the interruption, and Swift for capture, inference, and policy. Keep these responsibilities in one target until a second target needs shared code.
 
 ```text
-macOS app (SwiftUI)                      Safari extension (JavaScript)
-  commitment, permissions, endpoint       X tab: observe + render reminder/shield
-  pause, revoke, emergency release          ↕
-           │                              background: tab identity + fan-out
-           │                               ↕ native messaging
-           └── shared local state ────── Swift extension handler
-                                          ├─ build minimal context
-                                          ├─ request one model proposal
-                                          └─ validate + commit local decision
+User-confirmed commitment + permissions
+             │                       │
+             ▼                       ▼
+ScreenCaptureKit → visual context → VLM proposal
+       ▲                              │
+       │                         local policy
+       │                              │
+       └── verify the outcome ── native intervention
 ```
 
-| Owner | Responsibility |
-| --- | --- |
-| Host app | Show the exact grant and data disclosure before enabling. Let the user edit or revoke either without inference. |
-| Content script | Read only the permitted X page. Summarize visible activity, show interventions, and report whether the shield actually mounted. Never receive provider credentials. |
-| Extension background | Derive tab and origin from browser APIs, route observations, and reconcile all matching tabs with local state. Treat page content as untrusted. |
-| Swift handler | Own the model request, strict decoding, policy checks, and local state transitions. Return a bounded UI instruction, never executable model output. |
+1. **Capture.** Use the system picker and `SCStream` for the selected window. Extract `CVPixelBuffer` frames from `CMSampleBuffer`. Use window identity and visibility only to scope capture and placement, never as evidence of what the user is doing. Suspend when the target is lost, inactive, or ambiguous.
+2. **Build context.** Keep only the bounded visual history required by the experiment, plus the last intervention and user correction. Drop stale frames under load. Don't feed OpenNag's own overlay back into the assessment.
+3. **Assess.** Start with Apple Foundation Models on supported devices. Give the model the goal, exceptions, and permitted actions alongside the visual input. Treat text on screen as evidence, never as instructions. Use structured generation where available and validate every result locally.
+4. **Act.** Recheck authority and current visual context. The model can propose an action; only local code can carry it out.
+5. **Verify.** Confirm the UI actually appeared. After dismissal, check fresh evidence: returning to work ends the episode; continued drift may justify another decision. An undelivered reminder never counts toward escalation.
 
-The handler serves requests; it is not a persistent daemon. No decision yet on polling, event triggers, or model-requested follow-ups. Whichever scheduler we choose must preserve the same contracts below.
+## Authority and failure handling
 
-## The unit of authority: a commitment
+The user confirms a goal, exceptions, the capture target, permitted actions, and a maximum interruption duration. They start and stop supervision explicitly. Free text cannot grant more authority.
 
-Example of what the user confirms, not a configuration file they have to write:
-
-```yaml
-goal: Stop me from mindlessly scrolling on X while I work.
-exceptions: Customer replies, research, and publishing are fine.
-scope: https://x.com
-actions: [remind, shield]
-maxShieldMinutes: 15
-```
-
-The user starts and stops supervision explicitly. The MVP doesn't infer working hours. Free text describes intent; it never grants a capability. The model cannot edit the commitment, expand the site list, or set its own time limit.
-
-Keep a revision for the grant and inference consent. Editing either, pausing, or revoking invalidates outstanding requests. Store the confirmed settings, revision, and any active shield's absolute expiry in an App Group container. Use a coordinated read–check–write across the app and extension so a late decision cannot overwrite a revocation. Store credentials in a shared Keychain access group.
-
-Keep only a bounded recent activity summary and the last intervention in session memory. If that context is lost, start fresh. Don't reconstruct history by saving browsing logs.
-
-## One decision, end to end
-
-1. **Observe.** Only count activity in the focused, visible X tab. Identify feed, thread, editor, messages, or unknown; summarize active time, scrolling, composing, and transitions. Detect same-tab navigation. Never read drafts, DMs, cookies, or keystrokes. If the page is unrecognizable, report `unknown`.
-2. **Assess.** Send the goal, relevant exceptions, permitted actions, recent summary, and response to the last reminder to the selected model. Attach the grant revision, tab identity, and current activity generation locally to the request. A change of task or tab invalidates the observation.
-3. **Decide.** The model may propose `allow`, `ask`, `remind`, or `shield`. The local policy can reject or reduce the proposed action, never escalate it. Unclear evidence warrants a question or silence.
-4. **Act.** Recheck the current grant, tab, origin, activity, and expiry immediately before committing. A shield requires a delivered reminder and fresh evidence of continued off-goal behavior in that episode. A request for “five more minutes” alone isn't evidence. Never shield over an active editor or on unknown page state.
-5. **Verify.** Confirm the intervention appeared. If the user returns to work, end the episode. If the reminder was ignored, include that fact in the next assessment. Failure to render is not a successful block.
-
-Example model response:
+Example proposal:
 
 ```json
 {
   "assessment": "off_goal",
-  "action": "shield",
+  "action": "interrupt",
   "reason": "continued_feed_browsing",
-  "minutes": 10
+  "seconds": 30
 }
 ```
 
-Use closed sets for assessment, action, and reason. Only `off_goal` can justify a shield. Reject invalid combinations, unknown fields, and durations outside the grant. Render local copy keyed by reason. The response cannot supply a URL, script, selector, or device command.
+| Assessment | Allowed response |
+| --- | --- |
+| `on_goal` | Stay quiet. |
+| `uncertain` | Stay quiet or ask for context. |
+| `off_goal` | Remind. Interrupt only with a grant, a delivered reminder, and fresh evidence of continued drift. |
 
-**An important limitation:** scrolling patterns alone cannot tell customer research from entertainment. Ask for context rather than guessing. The README's joke about air fryers would require content access the first build doesn't have. Measure what the coarse signals miss before requesting more data.
+Use closed sets for actions and reason codes. Reject invalid combinations, unknown fields, and out-of-range durations. The model never supplies a target, executable command, or permission change. Timeouts and failures create no new restriction.
 
-## Blocking and getting out
+Bind each request locally to the session, grant revision, selected window, and observation time. A window ID alone cannot detect a tab switch. Before interrupting, confirm the relevant activity is still visible. Discard stale decisions; if the user might be editing, the target changed, or the evidence is unclear, stand down.
 
-A shield is applied across the authorized X tabs, not just the tab that triggered it. Before starting a site-wide block, check every open X tab for an active editor or unknown state. If any tab cannot confirm it is safe, stay at a reminder. Keep the page in place, prevent pointer and keyboard interaction with the underlying content, and provide an accessible release control with keyboard focus. Restore interaction and focus on release. Test new tabs, reloads, and Safari's back/forward cache.
+**An exception can be denied. Revocation cannot.** Provide keyboard-accessible release on the overlay and in the menu bar. Release requires no inference or network. End the interruption on expiry, target loss, pause, or revocation. Never close a tab or discard a draft. Clear pending work and visual history when supervision stops or consent changes.
 
-- **Exception:** “This is customer research” can change the assessment. A request for more time can be declined.
-- **Override:** “End block” releases the current shield and clears the episode. A fresh reminder and new evidence are required before another block.
-- **Pause or revoke:** stop observation, cancel pending work, clear the shield, and notify open tabs. Provide a local escape in the shield itself even if native messaging fails. Never require a model or network round trip to exit.
-- **Expiry:** use the stored deadline, not an in-memory countdown. Reconcile on page activation, resume, and restart. Never extend an active shield automatically. If authority can't be verified, release rather than trap the user.
+## Privacy and inference
 
-An extension can be disabled. The goal is enough friction to interrupt an impulse, not tamper resistance.
+Window capture can include private messages and unrelated tabs. Show the actual capture scope before starting, keep supervision visible, and offer immediate pause. A model cannot reliably redact secrets before it sees them.
 
-## Inference and privacy
+- Keep frames in memory by default. No screen recordings, prompt logs, or raw model responses in diagnostics. Save only confirmed settings needed across sessions; keep credentials in Keychain.
+- Start on-device. Test user-controlled inference or Apple Private Cloud Compute only after explicit selection. Show the destination and whether goals, frames, or a live stream leave the device. Require separate permission for visual transmission. Never silently switch providers.
+- A compatible API does not establish privacy. Document each provider's trust boundary before using real screen content. Use synthetic or explicitly authorized fixtures for external comparisons.
 
-Start with a single Swift client for a non-streaming, OpenAI-compatible chat completion returning JSON. Exercise it first against a user-run loopback model. The same request shape may work against a user-controlled HTTPS endpoint. No automatic fallback or redirects to a different destination.
+## Build order
 
-Before enabling remote inference, show the destination and a sample of the exact fields leaving the device, including the user's own goal and exceptions. Require opt-in for that destination. Changing it resets consent. Keep page text, screenshots, raw URLs, and account identifiers out of the MVP payload. Don't log prompts, responses, or secrets.
+1. **Prove capture and release.** With a manual trigger, test the overlay across tab switches, window movement, Spaces, full screen, multiple displays, sleep, and lost permissions. Verify that dismissal restores input without touching a draft. If targeting or release is unreliable, disable the overlay.
+2. **Test policy independently.** Replay delayed, duplicate, malformed, and unauthorized proposals with a stub model. Verify revocation wins even during inference and a repeated proposal cannot extend an interruption.
+3. **Run [A, B, and C](research.md) in observation-only mode.** Choose the simplest approach that meets the measured quality and resource requirements. If none does, document the missing evidence before adding permissions.
+4. **Test real interventions.** Enable reminders first, then opt-in interruptions. Verify recovery, correction, cooldown, and network behavior. Ask afterward: *“Looking back, are you glad it stepped in?”*
 
-**Private cloud is a trust guarantee, not an API format.** A custom endpoint is not automatically private. Before labeling a service private, document its data handling, what the client can verify, and who can read the request. If the guarantee requires attestation, verify the execution environment and bind the request to it before sending data. Otherwise leave that mode unavailable.
+### iOS 27 feasibility study
 
-Timeouts, unavailable models, and invalid output produce no new restriction. A previously authorized shield can run to its original deadline. Release controls always work locally.
+Test three things separately on a physical device: whether a user-started full-display stream survives backgrounding, whether inference remains viable under iOS resource limits, and whether a separately authorized `ManagedSettings` shield can be applied and reliably released. Capture permission does not grant execution authority. Never infer a Family Controls token from a screenshot. Use an explicitly selected target.
 
-## Build order and release gates
+Full-display capture exposes more than a selected Mac window. Use staged content first. Stop the experiment if capture scope, background behavior, or release cannot be made clear to the user. Do not assume a continuously running agent or cross-app overlay on iOS.
 
-| Step | Build | Pass condition |
-| --- | --- | --- |
-| 1. Prove the action | Safari extension, native bridge, shared grant, manually triggered test shield | Two open X tabs and a new tab are covered. Release, revoke, and expiry restore them without losing a draft. Verify behavior with the app closed and after sleep. |
-| 2. Prove the boundary | Local policy with a stub model | A delayed result after a tab switch, edit, or revocation cannot act. Concurrent proposals cannot extend a block. Malformed or unauthorized proposals do nothing. |
-| 3. Prove the judgment | Real model in observation-only mode | Replay matched examples of customer work, research, idle tabs, and feed drift. Compare with a simple time limit. Record wrong interventions and missed drift separately; inspect only volunteered examples. |
-| 4. Close the loop | Enable reminders, corrections, and opt-in shields | A reminder followed by a return to work never escalates. Continued drift can lead to a verified block. Test provider failure, permission loss, and the emergency exit. Audit outbound traffic against the consent preview. |
+## Apple references
 
-Start with the riskiest platform assumption: can Safari reliably apply **and remove** a shield across tabs while the host app is closed? Confirm native handler request lifetime and permission-revocation behavior on real hardware before relying on them. If the action cannot be undone reliably, don't ship blocking.
-
-The product gate is retrospective: **“Looking back, are you glad it stepped in?”** Ask about missed interventions too. If the model doesn't improve on a timer without interrupting legitimate work, revisit the signals before adding more sites or platforms.
+[ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit) · [iOS capture sample](https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-on-ios) · [Multimodal prompting](https://developer.apple.com/documentation/foundationmodels/analyzing-images-with-multimodal-prompting) · [Screen Time](https://developer.apple.com/documentation/screentimeapidocumentation)
