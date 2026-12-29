@@ -1,28 +1,21 @@
-# Can pixels alone tell OpenNag when to step in?
+# Visual input experiments
 
-**Status: [first pilot results](acceptance.md)** cover synthetic visual judgments via OpenAI OAuth and a separate real display capture trial. The held-out evaluation below remains pending. Start with the [MVP architecture](development.md): full-display ScreenCaptureKit input, ordered screenshots, fixed-interval stateless model calls, local session state, and Gentle policy.
-
-The hard case is a change of intent on the same site. A customer support agent and a distracted reader might see exactly the same post. We want to know when visual history helps and when OpenNag should admit it cannot tell.
-
-## Visual input experiments
-
-Run **B** first, then A as a control. C is a later research option. These letters refer to visual input only. Keep the inference schedule fixed for both snapshot arms. Use the same commitment, exceptions, and display timeline for every arm. The numbers below are trial settings, not product defaults.
+This separate study asks whether visual history helps System 2 distinguish legitimate work from drift on the same site. Run **B** first, then A as a control. C is a later option. These letters refer to visual input only. Keep the inference schedule fixed for both snapshot arms. Use the same commitment, exceptions, and display timeline for every arm.
 
 | Arm | What the model sees at time *t* | Question |
 | --- | --- | --- |
 | **A — Single screenshot** | Only the latest visible frame at *t*. No earlier captions or conversation. | How much can we tell from the current task alone? |
-| **B — Ordered screenshots** | Frames at *t* − 60s, −30s, −10s, and *t*, labeled by relative time. Use only available history at startup. | Does seeing the transition reduce false alarms or catch drift sooner? |
+| **B — Ordered screenshots** | Frames at *t* − 60s, −30s, −10s, and *t*, labeled by relative time. | Does seeing the transition reduce false alarms or catch drift sooner? |
 | **C — Streaming vision** | The same session from its start, initially at 1 FPS. The model may signal a change or stay silent. | Does continuous observation improve timing enough to justify persistent state, energy, and exposure? |
 
-**Baseline:** a timer that always reminds at a fixed interval, unlike the agent, which can stay silent at every review. Select the interval on development sessions and freeze it before evaluation. It gets no browser metadata or ground-truth transition times.
+Use only available history at startup. **Baseline:** a timer that always reminds at a fixed interval, unlike the agent, which can stay silent at every review. Select the interval on development sessions and freeze it before evaluation. It gets no browser metadata or ground-truth transition times.
 
-### Model shortlist
+## Model shortlist
 
 | Trial | First candidate | What it tests |
 | --- | --- | --- |
 | B then A | User-approved cloud VLM with multi-image requests | Verify frame order, legibility, structured output, latency, and cost without server-side conversation state. Start with synthetic content. |
-| A + B | [Apple on-device Foundation Models](https://developer.apple.com/documentation/foundationmodels/analyzing-images-with-multimodal-prompting) | Native `CVPixelBuffer` input and structured classification. Verify how many readable frames fit before running B. |
-| A + B | [Qwen3-VL 4B via MLX Swift](https://github.com/ml-explore/mlx-swift-lm/blob/main/Libraries/MLXVLM/README.md) | A reproducible open-weight comparison. Verify the exact checkpoint, quantization, and multi-image support. |
+| A + B | Qwen3-VL 4B in Python replay | An open-weight reasoner comparison. Verify checkpoint, quantization and multi-image support before testing Rust deployment. |
 | A + B, opt-in | [Apple Private Cloud Compute](https://developer.apple.com/videos/play/wwdc2026/319/) | Whether more context or reasoning resolves difficult cases. Record availability, quotas, and network latency. |
 | C | [Kyutai MIRAGE](https://kyutai.org/blog/2026-12-08-mirage/) 0.8B or 4B | Proactive output versus silence. Start with staged replay on a compatible runtime; Apple Silicon support is unverified. |
 
@@ -58,11 +51,7 @@ Before inference, label each episode with its start, end, declared intent, earli
 3. **Normalize outputs.** Request an assessment (`on_goal`, `off_goal`, `uncertain`), action (`stay_silent`, `ask`, `remind`), and message for visible actions. For C, record spontaneous signals and their timestamps. Silence is no intervention, not proof of `on_goal`. Count timeouts and invalid outputs separately.
 4. **Apply Gentle policy in shadow mode.** Score proposed questions and reminders without displaying them or treating them as delivered. In a separate replay, supply identical staged corrections from local session memory to fresh requests. Check that corrections affect later decisions but never cross session boundaries.
 5. **Separate input from model effects.** Compare A and B on the same model first. If C wins with a different model, repeat B at a matched cadence where feasible. Report a system-level win unless model and cadence are controlled. Measure both time-to-signal and real processing delay.
-6. **Validate live.** Replay tests detection, not behavior change. After the capture and Gentle policy checks in [development.md](development.md) pass, compare real reminders with the timer in matched, counterbalanced sessions. Ask about unwanted interventions and missed drift afterward.
-
-## Scheduling follow-up (after MVP)
-
-Hold the model, multi-frame inputs per review, and Gentle policy constant. Compare fixed ticks with a hybrid scheduler: the agent suggests the next review time, and significant local visual changes can trigger an earlier review within local rate limits. Measure calls per hour, cost, energy, false alerts, missed episodes, and delay. Include static reading and high-motion video to test unnecessary wake-ups.
+6. **Validate live.** Replay tests detection, not behavior change. After the [capture and Gentle policy checks](../../development/acceptance.md) pass, compare real reminders with the timer in matched, counterbalanced sessions. Ask about unwanted interventions and missed drift afterward.
 
 ## Score decisions, not frames
 
@@ -76,7 +65,7 @@ Match the first timely alert to each labeled drift episode. Count early or unrel
 | Privacy | Actual outbound fields, images, destination, and retention. Any unapproved transfer fails the run. |
 | User value | Return to task, relapse, overrides, and retrospective approval. A return after a reminder alone does not prove causality. |
 
-## Decision rule
+## Visual input decision rule
 
 Use a pilot to set acceptable false reminders and unnecessary questions per hour, minimum episode recall, latency, and resource budgets **before** scoring the held-out set. Unauthorized actions or continued observation after revocation disqualify a build regardless of model score.
 
@@ -85,8 +74,4 @@ Use a pilot to set acceptable false reminders and unnecessary questions per hour
 - Choose **C** only if earlier or more accurate interventions justify the measured costs over the best snapshot approach.
 - If none beats the timer at an acceptable false-alarm rate, inspect failures. Test clearer commitments and user corrections separately before requesting additional permissions.
 
-Record results per device and model. Mark unsupported combinations as such rather than silently changing the input or provider.
-
-| Run / revision | Arm | Device / model | Episodes | Precision / recall | False alerts per hour | p50 / p95 delay | Energy / peak memory | Decision |
-| --- | --- | --- | ---: | --- | ---: | --- | --- | --- |
-| Pending | — | — | — | — | — | — | — | — |
+Record results [per device and model](../05-results/README.md). Mark unsupported combinations as such rather than silently changing the input or provider.

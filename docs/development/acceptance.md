@@ -1,6 +1,6 @@
 # Accepting the Gentle MVP
 
-Run `make check` for the local build and offline checks. These use synthetic inputs; they cannot establish real capture behavior or model quality. Run `make run` for desktop checks. Record the OS, SDK, displays, and provider used alongside results.
+Run commands from the repository root. Use `make check` for the local build and offline checks. These use synthetic inputs; they cannot establish real capture behavior or model quality. Run `make run` for desktop checks. Record the OS, SDK, displays, and provider used alongside results.
 
 ## Initial MVP results
 
@@ -77,7 +77,7 @@ Use synthetic windows on the entire chosen display. Keep unrelated private mater
 4. Disable **Observe only** and start fresh. Follow a staged task, then drift. Check that a real reminder leaves typing focus in the original app. Dismiss or reply; verify that the agent respects corrections within the session.
 5. Disconnect the network or use an invalid test key. Confirm an actionable status and no new interventions. Stop, remove the key, and verify that another session cannot start with a blank key.
 
-Use [research.md](research.md) to evaluate precision, timing, energy, and user value separately. A successful build or one good reminder is not a quality benchmark.
+Use the [research protocols](../research/README.md) to evaluate precision, timing, energy, and user value separately. A successful build or one good reminder is not a quality benchmark.
 
 ## iOS device
 
