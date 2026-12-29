@@ -2,6 +2,10 @@
 
 The proposed **Personal Attention Engine (PAE)** decides when a user's standing intent warrants a closer review. The [current Swift MVP](#mvp-decisions) provides the fixed-schedule baseline. The X example in the [OpenNag guide](../opennag.md) illustrates one intent, not a site-specific rule.
 
+## Offline replay
+
+The [Rust library](../../engine/src/lib.rs) runs one router per session; its [CLI](../../engine/src/main.rs) consumes timestamped boolean observations and emits decisions as JSONL. The [Python scorer](../../lab/evaluate.py) reads the resulting traces and the held-back opportunity windows. The [fixture protocol](../../benchmarks/README.md) defines the clock, gaps and score matching. This prototype exercises only fixed ticks and a sustained condition. It runs independently of the Swift apps.
+
 ## Personal Attention Engine proposal
 
 **Status: design, not shipped.** Start with the Attention Router. The user supplies a standing intent, including exceptions and any explicit time conditions. A larger model (System 2) compiles that intent when it is registered or revised. A small local model and runtime (System 1) repeatedly decide whether a fresh review would help.
@@ -27,7 +31,7 @@ Recent reviews and feedback ──────┴─► local router → WAIT (k
 | --- | --- |
 | Swift platform adapters | System picker, ScreenCaptureKit, app lifecycle, permissions, Keychain, UI and notifications. |
 | Rust runtime | All new production local-model logic: preprocessing, inference, temporal state, compilation backends, routing, delegation and policy checks. |
-| Python research | Data preparation, training, replay, evaluation and model export. Compare exported Rust inference against Python on identical fixtures. |
+| Python research | Compiler experiments, data preparation, training, scoring and model export. Compare exported Rust inference against Python on identical fixtures. |
 
 Prototype on macOS, then measure iPhone background inference and energy on hardware. Inference backends are open choices. The current apps still build with the existing Swift toolchain; Python is for offline work, not an embedded runtime.
 
@@ -62,7 +66,7 @@ Recompilation can change how evidence is recognized. Changing the user's goal or
 
 ## Current implementation
 
-The following sections describe the Swift apps and their fixed-interval review loop. The native Mac app targets macOS 27 and builds on macOS 26 using the same ScreenCaptureKit APIs.
+The following sections describe the Swift apps and their fixed-interval review loop. Paths in these sections are relative to [apps/opennag/](../../apps/opennag/). The native Mac app targets macOS 27 and builds on macOS 26 using the same ScreenCaptureKit APIs.
 
 ## MVP decisions
 

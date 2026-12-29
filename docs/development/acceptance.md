@@ -1,6 +1,8 @@
 # Accepting the Gentle MVP
 
-Run commands from the repository root. Use `make check` for the local build and offline checks. These use synthetic inputs; they cannot establish real capture behavior or model quality. Run `make run` for desktop checks. Record the OS, SDK, displays, and provider used alongside results.
+Run `cd apps/opennag` from the repository root before following the commands below. The root Makefile also forwards `make build`, `make check` and `make run` to this directory.
+
+Use `make check` for the local build and offline checks. These use synthetic inputs; they cannot establish real capture behavior or model quality. Run `make run` for desktop checks. Record the OS, SDK, displays, and provider used alongside results.
 
 ## Initial MVP results
 
@@ -124,7 +126,7 @@ Power Profiler recorded 86.69 s. `ProcessCPUUsage` for OpenNag averaged 4.19% ov
 
 ## iOS Simulator
 
-Xcode 27.3 (27C47), iOS 27.3 (24C64), iPhone 18 Pro, arm64. In Xcode, run the **OpenNag** scheme with **⌘R**, or use **⌘U** for UI and display sampling tests. From the repository root:
+Xcode 27.3 (27C47), iOS 27.3 (24C64), iPhone 18 Pro, arm64. In Xcode, run the **OpenNag** scheme with **⌘R**, or use **⌘U** for UI and display sampling tests. From `apps/opennag/`:
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer

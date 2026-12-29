@@ -1,0 +1,1 @@
+Ask for a closer review after three continuous seconds of scrolling a recommendation feed.

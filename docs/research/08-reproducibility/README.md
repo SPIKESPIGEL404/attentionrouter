@@ -2,7 +2,9 @@
 
 ## Existing pilots
 
-Run commands from the repository root. The [acceptance log](../../development/acceptance.md) records the environment, procedures and limitations for the [synthetic visual pilot](../../development/acceptance.md#first-visual-pilot--apple-m4), [capture trial](../../development/acceptance.md#capture-and-energy), [iPhone](../../development/acceptance.md#ios-device) and [simulator](../../development/acceptance.md#ios-simulator). `make check` runs offline checks; it does not reproduce paid or physical-device experiments.
+Run `make test-engine` and `make benchmark` from the repository root to reproduce the [synthetic routing smoke test](../../../benchmarks/README.md). It verifies the data path, not model quality.
+
+For OpenNag, work from `apps/opennag/`. The [acceptance log](../../development/acceptance.md) records the environment, procedures and limitations for the [synthetic visual pilot](../../development/acceptance.md#first-visual-pilot--apple-m4), [capture trial](../../development/acceptance.md#capture-and-energy), [iPhone](../../development/acceptance.md#ios-device) and [simulator](../../development/acceptance.md#ios-simulator). `make check` runs offline checks; it does not reproduce paid or physical-device experiments.
 
 ## Run record for new studies
 

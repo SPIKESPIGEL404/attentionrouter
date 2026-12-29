@@ -23,7 +23,7 @@ make check
 make run
 ```
 
-`make check` builds and verifies an ad-hoc signed `.build/OpenNag.app` and runs offline checks with synthetic inputs. `make run` opens the app. **Preview reminder** works without screen access or an API key. After picking a display, **Test locally · 60s** checks capture and estimated process power without saving or uploading images. This local test needs no API key.
+`make check` builds and verifies an ad-hoc signed `apps/opennag/.build/OpenNag.app` and runs offline checks with synthetic inputs. `make run` opens the app. **Preview reminder** works without screen access or an API key. After picking a display, **Test locally · 60s** checks capture and estimated process power without saving or uploading images. This local test needs no API key.
 
 1. Enter a commitment and optional exceptions. Click **Choose display** and grant macOS Screen Recording access so OpenNag can exclude its own windows. Reopen if prompted, then select **one entire display** with the system picker.
 2. Enter an OpenAI API key. Saving or starting stores the key in Keychain and the commitment and observation preference in local settings. Use **Forget key** to remove the credential.
@@ -36,7 +36,7 @@ See the [current MVP](development/architecture.md#mvp-decisions) and [acceptance
 
 ## iOS 27 · Xcode
 
-Open `OpenNag.xcodeproj` in Xcode 27, select **OpenNag**, choose a destination and press **⌘R**.
+Open `apps/opennag/OpenNag.xcodeproj` in Xcode 27, select **OpenNag**, choose a destination and press **⌘R**.
 
 - **Physical iPhone:** select your Team in Signing & Capabilities. Choose **Live → Test locally · 60s**, share the entire display in the system picker, then switch apps. Return to see the total and background frame counts and longest interval. No API key or uploads are needed. See [device checks](development/acceptance.md#ios-device).
 - **Live cloud reviews:** edit the commitment, provide an OpenAI API key, opt in for this session and tap **Start live review**. After sharing the entire display, switch apps. The same paid 10-second reviews described above run only in the background. **Observe only** still uploads screenshots. Otherwise allow notifications and open OpenNag to read, reply or dismiss. Pause or stop to end sharing.

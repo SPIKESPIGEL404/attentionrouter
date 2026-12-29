@@ -1,24 +1,18 @@
-APP := .build/OpenNag.app
-SWIFT := xcrun swiftc -swift-version 6 -target $(shell uname -m)-apple-macosx26.0
-SOURCES := $(wildcard Sources/*.swift)
+.PHONY: build run check test-engine benchmark
 
-.PHONY: build run check
-build: $(APP)/Contents/MacOS/OpenNag
+build run check:
+	$(MAKE) -C apps/opennag $@
 
-$(APP)/Contents/MacOS/OpenNag: $(SOURCES) Info.plist Makefile
-	mkdir -p $(APP)/Contents/MacOS
-	cp Info.plist $(APP)/Contents/
-	$(SWIFT) -O $(SOURCES) -o $@
-	codesign --force --sign - $(APP)
+test-engine:
+	cargo test --locked --manifest-path engine/Cargo.toml
+	python3 -m unittest discover -s lab
 
-run: build
-	open $(APP)
+CASE := benchmarks/feed
+OUTPUT := .artifacts/runs/feed
+REPLAY := cargo run --quiet --locked --manifest-path engine/Cargo.toml --
 
-check: build .build/Acceptance
-	plutil -lint $(APP)/Contents/Info.plist
-	codesign --verify --strict $(APP)
-	.build/Acceptance
-
-.build/Acceptance: $(filter-out Sources/OpenNagApp.swift,$(SOURCES)) $(wildcard Checks/*.swift) Makefile
-	mkdir -p .build
-	$(SWIFT) $(filter %.swift,$^) -o $@
+benchmark:
+	mkdir -p $(OUTPUT)
+	$(REPLAY) fixed $(CASE)/observations.jsonl > $(OUTPUT)/fixed.jsonl
+	$(REPLAY) program $(CASE)/observations.jsonl $(CASE)/program.json > $(OUTPUT)/program.jsonl
+	python3 lab/evaluate.py $(CASE) $(OUTPUT)/fixed.jsonl $(OUTPUT)/program.jsonl

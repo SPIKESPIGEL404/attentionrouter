@@ -9,7 +9,25 @@ AttentionRouter explores a **Personal Attention Engine (PAE)** that acts on inte
 ## What's here
 
 - **Reference application:** [OpenNag](docs/opennag.md), a self-control agent for macOS and iOS 27. Its fixed 10-second review schedule gives us a baseline for comparing routers. A [wired iPhone pilot](docs/development/acceptance.md#ios-device) verified background sampling, GPT review through a Mac, a notification and a reply carried into later reviews.
-- **Under study:** [Attention Programs and Neural Compilation](docs/research/03-method/README.md). We'll compare explicit timing rules, a shared intent-conditioned model and generated per-intent decision heads on the same timelines. No router has been selected or deployed.
+- **Offline prototype:** replay a synthetic timeline through a fixed schedule and a handwritten duration rule. [Attention Programs and Neural Compilation](docs/research/03-method/README.md) remain competing research approaches. Neither is deployed in OpenNag.
+
+## Run a routing experiment
+
+From the repository root, with Rust 1.85+ and Python 3.10+:
+
+```sh
+make test-engine
+make benchmark
+```
+
+The Rust CLI writes `WAIT`/`DELEGATE` traces to `.artifacts/runs/feed/`. Python scores them against separate review windows. This [smoke test](benchmarks/README.md) needs no Apple SDK, recordings, model weights or API key.
+
+| Workspace | Responsibility |
+| --- | --- |
+| [engine/](engine/) | Portable Rust library and replay CLI |
+| [lab/](lab/) | Python experiments, [compiler prompt](lab/intent-prompt.md) and shared scorer |
+| [benchmarks/](benchmarks/README.md) | Synthetic observations, intent, reference program and evaluation labels |
+| [apps/opennag/](apps/opennag/) | Native Swift clients, app-specific checks and device pilots |
 
 ## Run OpenNag
 

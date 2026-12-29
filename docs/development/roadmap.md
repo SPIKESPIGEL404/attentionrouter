@@ -4,9 +4,10 @@
 
 ## Now
 
-- Define shared observations, feedback, decision scores and replay timing, including gaps.
-- Build the fixed baseline and compare screen encoders on the same inputs.
-- In parallel, prototype an Attention Program on labeled signals and neural routers on synthetic sequences. Replay both on a common signal stream.
+- [x] Replay a [synthetic signal stream](../../benchmarks/README.md) with gaps through fixed ticks and one sustained condition. Score both traces in Python.
+- [ ] Extend the shared inputs with feedback and the trace with model scores when the first neural candidate needs them.
+- [ ] Compare screen encoders on the same inputs.
+- [ ] In parallel, test intent compilation and prototype neural routers on synthetic sequences. Replay both approaches on a common signal stream.
 
 ## Next
 
